@@ -1,0 +1,15 @@
+# D2 representative structure relaxation and outlier diagnosis configuration.
+
+input_extxyz: "data/processed/d1_d2_subset.extxyz"
+output_root: "results"
+only_d2_candidates: true
+
+relaxation:
+  optimizer: "BFGS"           # BFGS, LBFGS, or FIRE
+  fmax_eV_A: 0.05
+  max_steps: 100
+  fix_cell: true              # Keep MOF unit cell fixed during guest/host relaxation
+  overlap_threshold_A: 0.75
+
+outliers:
+  top_k: 5

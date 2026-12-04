@@ -1,0 +1,6 @@
+# D1 single-point inference and error-slicing configuration.
+
+input_extxyz: "data/processed/d1_d2_subset.extxyz"
+output_root: "results"
+smoke_limit: 5
+overlap_threshold_A: 0.75

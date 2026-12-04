@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# Internal planning docs (excluded per user request)
+Plans/
+
+# IDE
+.idea/
+
+# Downloaded model weights & caches
+/models/
+*.ckpt
+*.pt
+*.pth
+*.model
+*.safetensors
+
+# Raw & processed datasets (large files & inspect CIFs)
+data/raw/**/*
+!data/raw/**/.gitkeep
+data/processed/**/*
+!data/processed/.gitkeep
+
+# Raw run outputs (trajectories, snapshots, jsonl)
+results/raw/**/*
+!results/raw/.gitkeep
+results/processed/**/*
+!results/processed/.gitkeep

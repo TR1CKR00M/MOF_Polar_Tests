@@ -1,0 +1,18 @@
+# Environment and baseline MLIP lock for D1-D2 diagnostics.
+
+model:
+  backend: "mace_mp"          # Options: mace_mp, mace_local, fairchem
+  model_id: "small"           # For mace_mp: "small", "medium", "large", or local path
+  local_weights_path: null    # Optional explicit .model/.pt path for SHA256 tracking
+  dispersion: true            # Enable D3 dispersion correction if supported by mace_mp
+  default_dtype: "float32"    # float32 (recommended for Mac MPS/CPU) or float64
+  device: "auto"              # auto (cuda -> mps -> cpu), cpu, mps, cuda
+
+runtime:
+  seed: 42
+  require_pbc: true
+  units:
+    energy: "eV"
+    length: "A"
+    force: "eV/A"
+    dipole: "e*A"

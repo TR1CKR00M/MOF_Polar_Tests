@@ -1,0 +1,57 @@
+# Subset curation specification for D1-D2 polar guest-MOF diagnostics.
+# Total target: 36 configurations across Categories A, B, C, and D.
+
+seed: 42
+
+input:
+  # Supported formats: .extxyz, .xyz, .traj, .cif (recursively scanned)
+  raw_dirs:
+    - "data/raw/odac25"
+    - "data/raw/odac23"
+    - "data/raw/qmof"
+    - "data/raw/dft_ref_supplementary"
+  default_dft_functional: "PBE+D3(BJ)"
+
+output:
+  extxyz_path: "data/processed/d1_d2_subset.extxyz"
+  manifest_path: "data/processed/subset_manifest.csv"
+  inspect_dir: "data/processed/inspect"
+
+guest_detection:
+  # Chemical formulas (Hill notation) recognized as discrete polar/quadrupolar guests
+  target_formulas:
+    - "H2O"
+    - "CO2"
+    - "H3N"      # NH3
+    - "CH4O"     # CH3OH
+  bond_scale: 1.25
+  max_guest_atoms: 12
+
+geometry_checks:
+  require_pbc: true
+  min_interatomic_dist_A: 0.75
+
+quotas:
+  A_equilibrium: 8        # Activated host + low-energy adsorption states
+  B_perturbed: 12         # Rigid rotation/translation perturbations from Category A
+  C_close_contact: 10     # High-polarization / close-contact near metal/polar sites
+  D_multi_or_spatial: 6   # Multi-guest loading or wall-vs-center spatial pairs
+
+classification_thresholds:
+  # Category A: max force below equilibrium threshold (eV/A)
+  eq_fmax_eV_A: 0.05
+  # Category C: polar guest atom close to host metal or polar O/N site (A)
+  close_contact_max_A: 3.00
+  # Category D: pore-center threshold for spatial comparison (A)
+  pore_center_min_A: 3.20
+
+category_b_perturbations:
+  num_base_configs: 3
+  rotations_deg: [30.0, 90.0, 180.0]
+  translations_A: [-0.5, 0.6]
+
+d2_relaxation_selection:
+  # Target 8-10 representative configs for D2 relaxation
+  A_equilibrium: 2
+  B_perturbed: 4
+  C_close_contact: 3
