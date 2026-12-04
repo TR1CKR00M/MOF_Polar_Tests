@@ -1,7 +1,7 @@
 """D1 full single-point inference and error-slicing pipeline.
 
 Usage:
-    PYTHONPATH=src python3 scripts/03_run_d1_singlepoint.py --run-id baseline_mace_small
+    PYTHONPATH=src python3 scripts/run_singlepoint.py --run-id baseline_mace_small
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+os.environ.setdefault("TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD", "1")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import numpy as np
@@ -35,7 +36,7 @@ from mof_polar.models.registry import build_calculator
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run D1 single-point baseline evaluation.")
     parser.add_argument("--env", default="configs/env_lock.yaml")
-    parser.add_argument("--d1", default="configs/d1_singlepoint.yaml")
+    parser.add_argument("--d1", default="configs/singlepoint.yaml")
     parser.add_argument("--run-id", default=None, help="Optional run identifier")
     args = parser.parse_args()
 
@@ -81,11 +82,20 @@ def main() -> None:
                 pass
 
             work = atoms.copy()
+            work.info.setdefault("charge", 0)
+            work.info.setdefault("spin", 1)
+            work.info.setdefault("external_field", [0.0, 0.0, 0.0])
             work.calc = calc
             t0 = time.perf_counter()
             e_pred = float(work.get_potential_energy())
             f_pred = np.asarray(work.get_forces(), dtype=float)
             dt = time.perf_counter() - t0
+
+            mu_pred = None
+            if work.calc is not None and hasattr(work.calc, "results"):
+                raw_mu = work.calc.results.get("dipole", work.calc.results.get("dipole_moment"))
+                if raw_mu is not None:
+                    mu_pred = np.asarray(raw_mu, dtype=float).reshape(-1)
 
             is_guest = atoms.arrays["is_guest"].astype(bool)
             rec = compute_singlepoint_record(
@@ -101,6 +111,11 @@ def main() -> None:
                 f_ref=f_ref,
                 wall_time_s=dt,
             )
+            if mu_pred is not None and len(mu_pred) == 3:
+                rec["mu_pred_x"] = float(mu_pred[0])
+                rec["mu_pred_y"] = float(mu_pred[1])
+                rec["mu_pred_z"] = float(mu_pred[2])
+                rec["mu_pred_norm"] = float(np.linalg.norm(mu_pred))
             records.append(rec)
 
             jf.write(json.dumps({
@@ -108,6 +123,7 @@ def main() -> None:
                 "category": rec["category"],
                 "e_pred_eV": e_pred,
                 "e_ref_eV": e_ref,
+                "mu_pred": mu_pred.tolist() if mu_pred is not None else None,
                 "wall_time_s": rec["wall_time_s"],
             }) + "\n")
 

@@ -71,8 +71,32 @@ def build_calculator(env_cfg: dict[str, Any]) -> tuple[Calculator, dict[str, Any
             device=device,
         )
     elif backend == "mace_polar":
+        import inspect
+
         import mace
+        from graph_longrange.features import GTOElectrostaticFeatures
         from mace.calculators import mace_polar
+
+        # Compatibility shims: mace 0.3.16 passes retired kwargs to graph_longrange 0.4.4
+        pg_sig = inspect.signature(GTOElectrostaticFeatures.precompute_geometry).parameters
+        if "force_pbc_evaluator" not in pg_sig:
+            _orig_precompute = GTOElectrostaticFeatures.precompute_geometry
+
+            def _patched_precompute(self, *args, **kwargs):
+                filtered = {k: v for k, v in kwargs.items() if k in pg_sig}
+                return _orig_precompute(self, *args, **filtered)
+
+            GTOElectrostaticFeatures.precompute_geometry = _patched_precompute
+
+        fd_sig = inspect.signature(GTOElectrostaticFeatures.forward_dynamic).parameters
+        if "pbc" not in fd_sig:
+            _orig_fd = GTOElectrostaticFeatures.forward_dynamic
+
+            def _patched_fd(self, *args, **kwargs):
+                filtered = {k: v for k, v in kwargs.items() if k in fd_sig}
+                return _orig_fd(self, *args, **filtered)
+
+            GTOElectrostaticFeatures.forward_dynamic = _patched_fd
 
         pkg_version = getattr(mace, "__version__", "unknown")
         calc = mace_polar(
@@ -80,6 +104,13 @@ def build_calculator(env_cfg: dict[str, Any]) -> tuple[Calculator, dict[str, Any
             default_dtype=dtype,
             device=device,
         )
+        # Re-bind graph_longrange 0.4.4 dynamic dispatch attributes missing from pickled checkpoints
+        for m in getattr(calc, "models", []):
+            for sub in m.modules():
+                if hasattr(sub, "set_pbc_handling") and (
+                    not hasattr(sub, "pbc_handling") or not hasattr(sub, "_precompute_geometry_impl")
+                ):
+                    sub.set_pbc_handling("auto")
     elif backend == "mace_local":
         import mace
         from mace.calculators import MACECalculator

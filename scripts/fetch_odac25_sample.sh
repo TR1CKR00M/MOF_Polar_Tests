@@ -3,7 +3,7 @@
 # extract a compact .extxyz subset (mof + mof_plus_adsorbate), and verify schema.
 #
 # Usage:
-#   ./scripts/00_fetch_and_verify_odac25.sh [--max-frames <N>] [--skip-download]
+#   ./scripts/fetch_odac25_sample.sh [--max-frames <N>] [--skip-download]
 #
 # Environment variables (optional):
 #   MAX_FRAMES       Maximum adsorbate+MOF frames to extract (default: 120)

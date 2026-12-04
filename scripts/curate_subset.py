@@ -1,7 +1,7 @@
 """Curate the D1-D2 36-configuration MOF + polar guest benchmark subset.
 
 Usage:
-    python scripts/01_curate_subset.py --config configs/subset_spec.yaml
+    python scripts/curate_subset.py --config configs/subset_spec.yaml
 """
 
 from __future__ import annotations

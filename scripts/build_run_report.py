@@ -1,7 +1,7 @@
 """Generate diagnostic plots and Markdown report from D1-D2 results.
 
 Usage:
-    PYTHONPATH=src python3 scripts/05_build_d2_report.py --run-id baseline_mace_small
+    PYTHONPATH=src python3 scripts/build_run_report.py --run-id baseline_mace_small
 """
 
 from __future__ import annotations
@@ -74,6 +74,36 @@ def main() -> None:
             ]
             cols = [c for c in desired_cols if c in out_df.columns]
             f.write(out_df[cols].to_markdown(index=False) + "\n\n")
+
+        sp_df = pd.read_csv(proc_dir / "singlepoint_metrics.csv")
+        if {"mu_pred_x", "mu_pred_y", "mu_pred_z", "mu_pred_norm"}.issubset(sp_df.columns):
+            import numpy as np
+
+            cat_a_bound = sp_df[(sp_df["category"] == "A") & (sp_df["n_guest_atoms"] > 0)]
+            cat_b = sp_df[sp_df["category"] == "B"]
+            dipole_rows = []
+            for _, b_row in cat_b.iterrows():
+                base_match = cat_a_bound[cat_a_bound["system_id"] == b_row["system_id"]]
+                if base_match.empty:
+                    continue
+                a_row = base_match.iloc[0]
+                mu_a = np.array([a_row["mu_pred_x"], a_row["mu_pred_y"], a_row["mu_pred_z"]], dtype=float)
+                mu_b = np.array([b_row["mu_pred_x"], b_row["mu_pred_y"], b_row["mu_pred_z"]], dtype=float)
+                dmu = float(np.linalg.norm(mu_b - mu_a))
+                na, nb = float(np.linalg.norm(mu_a)), float(np.linalg.norm(mu_b))
+                ang = float(np.rad2deg(np.arccos(np.clip(np.dot(mu_a, mu_b) / (na * nb), -1.0, 1.0))))
+                dipole_rows.append({
+                    "config_id": b_row["config_id"],
+                    "sub_type": b_row["sub_type"],
+                    "base_id": a_row["config_id"],
+                    "mu_norm_eA": round(nb, 3),
+                    "delta_mu_norm_eA": round(dmu, 3),
+                    "angle_vs_base_deg": round(ang, 2),
+                })
+            if dipole_rows:
+                f.write("## 4. Category B Dipole Response (Predicted)\n\n")
+                f.write(pd.DataFrame(dipole_rows).to_markdown(index=False) + "\n\n")
+
         f.write(f"Figures saved under `results/figures/{args.run_id}/`.\n")
 
     print(f"[OK] Report generated -> {report_path}")

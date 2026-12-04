@@ -1,7 +1,7 @@
 """Minimal end-to-end smoke check (3-5 configs) for D1 single-point & D2 relaxation.
 
 Usage:
-    PYTHONPATH=src python3 scripts/02_smoke_check.py
+    PYTHONPATH=src python3 scripts/smoke_check.py
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+os.environ.setdefault("TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD", "1")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import numpy as np
@@ -28,7 +29,7 @@ from mof_polar.models.registry import build_calculator
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run D1-D2 minimal smoke check.")
     parser.add_argument("--env", default="configs/env_lock.yaml")
-    parser.add_argument("--d1", default="configs/d1_singlepoint.yaml")
+    parser.add_argument("--d1", default="configs/singlepoint.yaml")
     args = parser.parse_args()
 
     with open(args.env, "r", encoding="utf-8") as f:
@@ -72,6 +73,9 @@ def main() -> None:
             pass
 
         work = atoms.copy()
+        work.info.setdefault("charge", 0)
+        work.info.setdefault("spin", 1)
+        work.info.setdefault("external_field", [0.0, 0.0, 0.0])
         work.calc = calc
         t0 = time.perf_counter()
         e_pred = float(work.get_potential_energy())
@@ -113,3 +117,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+

@@ -1,7 +1,7 @@
 """D2 representative structure relaxation and outlier identification pipeline.
 
 Usage:
-    PYTHONPATH=src python3 scripts/04_run_d2_relax.py --run-id baseline_mace_small
+    PYTHONPATH=src python3 scripts/run_relaxation.py --run-id baseline_mace_small
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+os.environ.setdefault("TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD", "1")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import numpy as np
@@ -32,8 +33,19 @@ OPTIMIZERS = {"BFGS": BFGS, "LBFGS": LBFGS, "FIRE": FIRE}
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run D2 representative structure relaxations.")
     parser.add_argument("--env", default="configs/env_lock.yaml")
-    parser.add_argument("--d2", default="configs/d2_relax.yaml")
+    parser.add_argument("--d2", default="configs/relaxation.yaml")
     parser.add_argument("--run-id", default=None, help="Match D1 run_id to combine outputs")
+    parser.add_argument(
+        "--config-ids",
+        nargs="+",
+        default=None,
+        help="Optional list of specific config_ids to relax",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Skip config_ids already present in relaxation_metrics.csv and merge results",
+    )
     args = parser.parse_args()
 
     with open(args.env, "r", encoding="utf-8") as f:
@@ -54,10 +66,22 @@ def main() -> None:
         yaml.safe_dump({"run_id": run_id, "d2_config": d2_cfg, "resolved_meta": meta}, f, sort_keys=False)
 
     frames = read(d2_cfg["input_extxyz"], index=":")
-    if d2_cfg.get("only_d2_candidates", True):
+    if args.config_ids:
+        wanted = set(args.config_ids)
+        selected = [a for a in frames if str(a.info.get("config_id")) in wanted]
+    elif d2_cfg.get("only_d2_candidates", True):
         selected = [a for a in frames if bool(a.info.get("d2_relax_candidate", False))]
     else:
         selected = frames
+
+    rel_out_path = proc_dir / "relaxation_metrics.csv"
+    existing_df = pd.DataFrame()
+    done_ids: set[str] = set()
+    if args.resume and rel_out_path.exists():
+        existing_df = pd.read_csv(rel_out_path)
+        done_ids = set(existing_df["config_id"].astype(str))
+        selected = [a for a in selected if str(a.info.get("config_id")) not in done_ids]
+        print(f"[INFO] Resuming: skipping {len(done_ids)} completed configs, {len(selected)} remaining.")
 
     rel_cfg = d2_cfg["relaxation"]
     opt_cls = OPTIMIZERS[rel_cfg["optimizer"]]
@@ -75,14 +99,18 @@ def main() -> None:
         primary_guest = guest_groups[0] if guest_groups else []
 
         work = init_atoms.copy()
+        work.info.setdefault("charge", 0)
+        work.info.setdefault("spin", 1)
+        work.info.setdefault("external_field", [0.0, 0.0, 0.0])
         work.calc = calc
         traj_path = traj_dir / f"{cid}.traj"
 
+        print(f"  [{idx}/{len(selected)}] Initializing {cid} ({len(work)} atoms)...", flush=True)
         e_init = float(work.get_potential_energy())
         d_init = min_host_guest_distance(work, is_guest)
         axis_init = guest_principal_axis(work, primary_guest) if primary_guest else None
 
-        opt = opt_cls(work, trajectory=str(traj_path), logfile=None)
+        opt = opt_cls(work, trajectory=str(traj_path), logfile="-")
         t0 = time.perf_counter()
         converged = False
         err_msg = ""
@@ -135,8 +163,12 @@ def main() -> None:
         )
 
     rel_df = pd.DataFrame(rows)
-    rel_df.to_csv(proc_dir / "relaxation_metrics.csv", index=False)
-    print(f"\n[OK] Saved relaxation metrics -> {proc_dir / 'relaxation_metrics.csv'}")
+    if not existing_df.empty:
+        rel_df = pd.concat([existing_df, rel_df], ignore_index=True).drop_duplicates(
+            subset=["config_id"], keep="last"
+        )
+    rel_df.to_csv(rel_out_path, index=False)
+    print(f"\n[OK] Saved relaxation metrics -> {rel_out_path}")
 
     # Identify Top-K outliers combining D1 force RMSE (if present) and D2 relaxation deviation
     top_k = int(d2_cfg.get("outliers", {}).get("top_k", 5))

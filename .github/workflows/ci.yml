@@ -2,7 +2,7 @@ name: CPU CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/**"]
   pull_request:
     branches: [main]
 
@@ -20,5 +20,9 @@ jobs:
           pip install -e ".[dev]"
       - name: Run ruff
         run: ruff check src tests scripts
+      - name: Check shell & python syntax
+        run: |
+          bash -n scripts/fetch_odac25_sample.sh
+          python -m py_compile src/mof_polar/io/schema.py src/mof_polar/models/registry.py src/mof_polar/metrics/*.py scripts/*.py
       - name: Run pytest
         run: pytest
