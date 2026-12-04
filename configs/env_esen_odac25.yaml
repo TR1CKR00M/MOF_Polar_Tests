@@ -1,0 +1,18 @@
+# Environment lock for eSEN-ODAC25 (FAIR Chemistry ODAC25 checkpoint).
+
+model:
+  backend: "fairchem"
+  model_id: "esen-sm-full-odac25"
+  local_weights_path: null
+  task_name: "odac"
+  default_dtype: "float32"
+  device: "cpu"
+
+runtime:
+  seed: 42
+  require_pbc: true
+  units:
+    energy: "eV"
+    length: "A"
+    force: "eV/A"
+    dipole: "e*A"

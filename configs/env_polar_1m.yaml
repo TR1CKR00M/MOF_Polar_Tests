@@ -1,0 +1,17 @@
+# Environment lock for MACE-POLAR-1-M (explicit long-range electrostatics & dipole output).
+
+model:
+  backend: "mace_polar"
+  model_id: "polar-1-m"       # polar-1-s, polar-1-m, or polar-1-l
+  local_weights_path: null
+  default_dtype: "float32"    # Use float32 on Mac CPU/MPS; float64 on Linux CUDA
+  device: "auto"
+
+runtime:
+  seed: 42
+  require_pbc: true
+  units:
+    energy: "eV"
+    length: "A"
+    force: "eV/A"
+    dipole: "e*A"
