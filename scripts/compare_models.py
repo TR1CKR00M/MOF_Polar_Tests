@@ -72,7 +72,14 @@ def main() -> None:
     parser.add_argument(
         "--run-ids",
         nargs="+",
-        default=["mace_mp0_small", "esen_odac25_full", "mace_polar_1m"],
+        default=[
+            "mace_mp0_small",
+            "mace_mpa_0",
+            "mace_mp_0b3",
+            "mace_omat_0",
+            "esen_odac25_full",
+            "mace_polar_1m",
+        ],
         help="Run IDs under results/processed/ to compare",
     )
     parser.add_argument("--extxyz", default="data/processed/d1_d2_subset.extxyz")
@@ -126,6 +133,18 @@ def main() -> None:
             rel_vals = sub["rel_e_err_meV"].dropna()
             # Exclude 0.0 reference anchor entries when counting non-trivial relative comparisons
             rel_nonzero = rel_vals[rel_vals.abs() > 1e-9]
+            e_ref_per_atom = sub["e_ref_eV"] / sub["n_atoms"].astype(float)
+            e_aligned_per_atom = e_ref_per_atom + sub["aligned_e_err_meV_atom"] / 1000.0
+            e_spearman = (
+                float(e_aligned_per_atom.corr(e_ref_per_atom, method="spearman"))
+                if len(sub) >= 3
+                else np.nan
+            )
+            e_pearson = (
+                float(e_aligned_per_atom.corr(e_ref_per_atom, method="pearson"))
+                if len(sub) >= 3
+                else np.nan
+            )
             summary_rows.append({
                 "run_id": run_id,
                 "slice": slice_name,
@@ -133,9 +152,12 @@ def main() -> None:
                 "raw_e_mae_meV_atom": float(np.mean(np.abs(sub["e_err_meV_atom"]))),
                 "aligned_e_mae_meV_atom": float(np.mean(np.abs(sub["aligned_e_err_meV_atom"]))),
                 "aligned_e_rmse_meV_atom": float(np.sqrt(np.mean(sub["aligned_e_err_meV_atom"] ** 2))),
+                "e_spearman_rho": e_spearman,
+                "e_pearson_r": e_pearson,
                 "rel_e_mae_meV": float(np.mean(np.abs(rel_nonzero))) if not rel_nonzero.empty else np.nan,
                 "n_rel_pairs": int(len(rel_nonzero)),
                 "f_mae_all_eV_A": float(np.nanmean(sub["f_mae_all_eV_A"])),
+                "f_rmse_all_meV_A": float(np.nanmean(sub["f_rmse_all_eV_A"]) * 1000.0),
                 "f_mae_host_eV_A": float(np.nanmean(sub["f_mae_host_eV_A"])),
                 "f_mae_guest_eV_A": float(np.nanmean(sub["f_mae_guest_eV_A"])),
                 "f_cos_all": float(np.nanmean(sub["f_cos_all"])),
@@ -173,7 +195,7 @@ def main() -> None:
         cats = ["Category_A", "Category_C", "Category_D"]
         runs = [r for r in args.run_ids if r in cat_df["run_id"].unique()]
         x = np.arange(len(cats))
-        w = 0.25
+        w = min(0.13, 0.78 / max(1, len(runs)))
 
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.4))
         for idx, run_id in enumerate(runs):

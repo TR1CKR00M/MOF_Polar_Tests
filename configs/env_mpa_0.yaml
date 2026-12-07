@@ -1,0 +1,18 @@
+# Environment lock for MACE-MPA-0 (Materials Project + Alexandria PBE/PBE+U foundation model).
+
+model:
+  backend: "mace_mp"
+  model_id: "medium-mpa-0"
+  local_weights_path: null
+  dispersion: true            # Enable D3(BJ) to match ODAC25 PBE+D3(BJ) reference
+  default_dtype: "float32"
+  device: "auto"
+
+runtime:
+  seed: 42
+  require_pbc: true
+  units:
+    energy: "eV"
+    length: "A"
+    force: "eV/A"
+    dipole: "e*A"
