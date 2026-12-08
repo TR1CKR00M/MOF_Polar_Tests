@@ -94,6 +94,10 @@ def main() -> None:
         _, _, _ = detect_guest_molecules(init_atoms)
 
         work = init_atoms.copy()
+        work.info = {
+            k: (v.tolist() if isinstance(v, np.ndarray) else v)
+            for k, v in work.info.items()
+        }
         work.info.setdefault("charge", 0)
         work.info.setdefault("spin", 1)
         work.info.setdefault("external_field", [0.0, 0.0, 0.0])

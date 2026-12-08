@@ -41,14 +41,16 @@ def main() -> None:
     )
     parser.add_argument("--md", default="configs/md.yaml")
     parser.add_argument("--config-id", default=None, help="Config ID to analyze (defaults to first in md.yaml)")
+    parser.add_argument("--tag", default="md", help="Output tag for figures and summary files (default: md)")
     args = parser.parse_args()
 
     with open(args.md, "r", encoding="utf-8") as f:
         md_cfg = yaml.safe_load(f)
 
     cid = args.config_id or md_cfg["config_ids"][0]
+    tag = args.tag.strip()
     out_root = Path(md_cfg["output_root"])
-    fig_dir = out_root / "figures" / "cross_model_md"
+    fig_dir = out_root / "figures" / f"cross_model_{tag}"
     proc_dir = out_root / "processed"
     rep_dir = out_root / "reports"
     fig_dir.mkdir(parents=True, exist_ok=True)
@@ -127,7 +129,8 @@ def main() -> None:
         return
 
     out_df = pd.DataFrame(summary_rows)
-    out_df.to_csv(proc_dir / "cross_model_md_summary.csv", index=False)
+    csv_path = proc_dir / f"cross_model_{tag}_summary.csv"
+    out_df.to_csv(csv_path, index=False)
 
     # Plot 1: Temperature and Pressure profiles
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.2))
@@ -183,13 +186,13 @@ def main() -> None:
     fig.savefig(fig_dir / "md_host_guest_rdf.png", dpi=180)
     plt.close(fig)
 
-    rep_path = rep_dir / "cross_model_md_summary.md"
+    rep_path = rep_dir / f"cross_model_{tag}_summary.md"
     with rep_path.open("w", encoding="utf-8") as f:
-        f.write(f"# Cross-Model 600 K MD Comparison (`{cid}`)\n\n")
+        f.write(f"# Cross-Model 600 K MD Comparison (`{cid}`, `{tag}`)\n\n")
         f.write(out_df.to_markdown(index=False) + "\n\n")
         f.write(f"Figures saved under `{fig_dir}`.\n")
 
-    print(f"[OK] Saved MD comparison -> {proc_dir / 'cross_model_md_summary.csv'}")
+    print(f"[OK] Saved MD comparison -> {csv_path}")
     print(f"[OK] Saved MD report -> {rep_path}")
     print(out_df.to_string(index=False))
 
