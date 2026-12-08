@@ -15,8 +15,9 @@ Reproducible diagnostic benchmark for evaluating machine-learning interatomic po
 | `scripts/build_run_report.py` | Per-run diagnostic figures and Markdown report (including Category B dipole shifts when available) | — |
 | `scripts/compare_models.py` | Cross-model unified-scale comparison using Scheme A, Scheme B, and correlation metrics (`rho`, `r`) | — |
 | `scripts/run_md.py` | Fixed-seed (`1100`) 600 K Langevin NVT MD runner with physical early-stopping criteria | `configs/md.yaml` |
-| `scripts/analyze_md.py` | Cross-model MD trajectory analysis (thermo, unwrapped guest COM MSD, reorientational ACF, host-guest RDF) | `configs/md.yaml` |
+| `scripts/analyze_md.py` | Cross-model MD trajectory analysis (`--tag` supported for 2 ps vs. 200 ps outputs) | `configs/md.yaml` |
 | `scripts/submit_md_slurm.sh` | Slurm GPU batch launcher for running all 6 models at 600 K / 2 ps on HPC | `configs/md.yaml` |
+| `scripts/submit_md_200ps_slurm.sh` | Slurm GPU array launcher (`--array=0-5`) for 600 K / 200 ps MD on HPC | `configs/md_200ps.yaml` |
 
 ### Configs (`configs/`) & Data (`data/`)
 | Path | Contents |
@@ -29,7 +30,7 @@ Reproducible diagnostic benchmark for evaluating machine-learning interatomic po
 | `configs/env_polar_1m.yaml` | `MACE-POLAR-1-M` lock (`mace_polar`, `polar-1-m`, explicit electrostatics & dipole output) |
 | `configs/subset_spec.yaml` | A/B/C/D quotas, force/distance thresholds, perturbation angles/shifts, and D2 picks |
 | `configs/singlepoint.yaml` & `configs/relaxation.yaml` | Single-point evaluation and `BFGS` relaxation settings (`fmax <= 0.05 eV/Å`, `max_steps = 100`) |
-| `configs/md.yaml` | 600 K Langevin NVT MD settings (`1.0 fs`, `2000 steps`, `friction = 0.01`, `seed = 1100`) |
+| `configs/md.yaml` & `configs/md_200ps.yaml` | 600 K Langevin NVT MD settings (`1.0 fs`, `2000` / `200000` steps, `friction = 0.01`, `seed = 1100`) |
 | `data/raw/` & `data/processed/` | Local-only (gitignored) ODAC25 subsets, `d1_d2_subset.extxyz`, `subset_manifest.csv`, and `inspect/cat_{A,B,C,D}/*.cif` |
 
 ### Results & Reports (`results/`)
@@ -42,7 +43,10 @@ Reproducible diagnostic benchmark for evaluating machine-learning interatomic po
 | [`results/reports/d1_d2_diagnosis_mace_omat_0.md`](results/reports/d1_d2_diagnosis_mace_omat_0.md) | `MACE-OMAT-0 (medium)` single-point, D2 relaxation (`6/9` converged), and Top-5 outlier report |
 | [`results/reports/d1_d2_diagnosis_esen_odac25_full.md`](results/reports/d1_d2_diagnosis_esen_odac25_full.md) | `eSEN-ODAC25 (full)` single-point, D2 relaxation (`9/9` converged), and Top-5 outlier report |
 | [`results/reports/d1_d2_diagnosis_mace_polar_1m.md`](results/reports/d1_d2_diagnosis_mace_polar_1m.md) | `MACE-POLAR-1-M` single-point, D2 relaxation (`6/9` converged), and Top-5 outlier report |
-| `results/figures/cross_model/` | Unified-scale comparison plots (`aligned_energy_mae.png`, `force_and_cosine_comparison.png`) |
+| [`results/reports/cross_model_md200ps_summary.md`](results/reports/cross_model_md200ps_summary.md) | **600 K / 200 ps MD comparison** across all 6 models (survival, host RMSD, guest MSD, RDF, ACF) |
+| [`results/reports/cross_model_md_5mace_summary.md`](results/reports/cross_model_md_5mace_summary.md) | **600 K / 2 ps MD comparison** across the 5 completed MACE models |
+| `results/figures/cross_model/` | Unified-scale D1–D2 comparison plots (`aligned_energy_mae.png`, `force_and_cosine_comparison.png`) |
+| `results/figures/cross_model_md200ps/` | 600 K / 200 ps MD plots (`md_thermo_survival.png`, `md_guest_msd_and_reorient.png`, `md_host_guest_rdf.png`) |
 | `results/figures/<run_id>/` | Per-model `host_vs_guest_forces.png` and `relaxation_rmsd.png` |
 
 ## 2. Benchmark Dataset Design (36 Configurations)
@@ -75,6 +79,24 @@ Curated from **ODAC25 Val-Filtered** ([arXiv:2508.03162](https://arxiv.org/abs/2
 | :---: | :---: |
 | ![Unified Energy](results/figures/cross_model/aligned_energy_mae.png) | ![Forces and Cosine](results/figures/cross_model/force_and_cosine_comparison.png) |
 
+### 600 K / 200 ps Langevin NVT MD (`A_004_ja300034j_si_002_eeen_16`, `seed=1100`)
+
+| Model | Survival / Status | Host RMSD Mean / Max (`Å`) | Min Dist (`Å`) | Mean HG Coord | RDF Peak (`Å` / $g$) | Guest MSD Final / Max (`Å²`) | $D_{\text{eff}}$ (`Å²/ps`) |
+| :--- | :--- | :---: | ---: | ---: | :---: | :---: | ---: |
+| **MACE-MP-0 (small)** | `200.0 ps` (`completed`) | `2.152` / `2.841` | `0.9163` | `1.18` | `4.75` / `0.782` | `742.18` / `1027.43` | `0.4201` |
+| **MACE-MPA-0 (medium)** | `200.0 ps` (`completed`) | `1.507` / `1.999` | `0.9020` | `3.23` | `4.25` / `1.390` | `16.93` / `19.64` | `0.0000` |
+| **MACE-MP-0b3 (medium)** | `200.0 ps` (`completed`) | `1.277` / `1.907` | `0.9105` | `3.72` | `4.05` / `1.466` | `19.37` / `166.40` | `0.0000` |
+| **MACE-OMAT-0 (medium)** | `200.0 ps` (`completed`) | `2.081` / `4.193` | `0.9199` | `1.88` | `4.15` / `1.333` | `216.85` / `379.17` | `0.2230` |
+| **MACE-POLAR-1-M** | `200.0 ps` (`completed`) | `1.602` / `2.777` | `0.9133` | `2.18` | `4.35` / `0.959` | `319.39` / `605.11` | `0.0000` |
+| **eSEN-ODAC25 (full)** | `139.0 ps` (`overlap_0.750A`) | `1.582` / `2.657` | `0.7496` | `1.15` | `4.75` / `0.706` | `568.89` / `639.41` | `0.2050` |
+
+- **Static accuracy does not guarantee 600 K dynamical survival:** Despite achieving `9/9` D2 convergence and `5.78 meV/Å` force RMSE, `eSEN-ODAC25` hits an unphysical `0.7496 Å` interatomic overlap at `139.0 ps`, whereas all 5 MACE models complete `200.0 ps` (`min_dist >= 0.902 Å`).
+- **Three-way guest mobility split:** `MACE-MPA-0` and `MACE-MP-0b3` keep the guest tightly bound (`coord = 3.23–3.72`, MSD `< 20 Å²` at `200 ps`), `MACE-POLAR-1-M` and `MACE-OMAT-0` show intermediate hopping (`217–319 Å²`), and `MACE-MP-0 (small)` / `eSEN-ODAC25` exhibit weak coordination (`1.15–1.18`) and high pore mobility (`569–742 Å²`).
+
+| 200 ps Thermo & Host Drift | 200 ps Guest Mobility & ACF |
+| :---: | :---: |
+| ![200 ps Thermo](results/figures/cross_model_md200ps/md_thermo_survival.png) | ![200 ps MSD and ACF](results/figures/cross_model_md200ps/md_guest_msd_and_reorient.png) |
+
 ## 4. Quickstart & Reproduction
 
 ```bash
@@ -94,12 +116,13 @@ python3 scripts/build_run_report.py --run-id mace_mp0_small
 # 4. Generate unified cross-model comparison (all 6 models)
 python3 scripts/compare_models.py
 
-# 5. Run 600 K / 2 ps MD (HPC Slurm GPU or local CPU)
-PYTHONPATH=src python3 scripts/run_md.py --env configs/env_mpa_0.yaml --md configs/md.yaml --run-id mace_mpa_0 --device auto
-PYTHONPATH=src python3 scripts/analyze_md.py --md configs/md.yaml
+# 5. Run 600 K MD (2 ps or 200 ps on Slurm GPU array)
+sbatch scripts/submit_md_200ps_slurm.sh
+PYTHONPATH=src python3 scripts/analyze_md.py --md configs/md_200ps.yaml --tag md200ps \
+  --run-ids md200ps_mace_mp0_small md200ps_mace_mpa_0 md200ps_mace_mp_0b3 md200ps_mace_omat_0 md200ps_mace_polar_1m md200ps_esen_odac25_full
 
 # 6. Run local CI checks
 ruff check src tests scripts
-bash -n scripts/fetch_odac25_sample.sh scripts/submit_md_slurm.sh
+bash -n scripts/fetch_odac25_sample.sh scripts/submit_md_slurm.sh scripts/submit_md_200ps_slurm.sh
 pytest
 ```

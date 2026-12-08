@@ -1,0 +1,26 @@
+# 600 K / 200 ps Langevin NVT MD benchmark configuration (aligned with Cao et al. Sec. 5.2).
+
+input_extxyz: "data/processed/d1_d2_subset.extxyz"
+config_ids:
+  - "A_004_ja300034j_si_002_eeen_16"
+output_root: "results"
+
+md:
+  ensemble: "Langevin"
+  temperature_K: 600.0
+  timestep_fs: 1.0
+  n_steps: 200000             # 200 ps at 1.0 fs/step
+  friction_per_fs: 0.01
+  log_interval: 200           # Log & save every 200 steps (0.2 ps), matching paper Sec. 5.2
+  traj_interval: 200
+  seed: 1100                  # Fixed MD random seed across all models
+
+stopping:
+  min_interatomic_dist_A: 0.75
+  max_h_covalent_A: 1.45      # Flag unphysical O-H / C-H / N-H bond dissociation
+  max_temperature_K: 1500.0
+
+analysis:
+  rdf_rmax_A: 8.0
+  rdf_nbins: 80
+  hg_coord_cutoff_A: 3.5
